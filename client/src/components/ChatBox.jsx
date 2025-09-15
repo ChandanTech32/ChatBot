@@ -2,22 +2,61 @@ import React, { useEffect, useRef, useState } from "react";
 import { useAppContext } from "../context/AppContext";
 import { assets } from "../assets/assets";
 import Message from "./Message"; // Make sure you import your Message component
+import toast from "react-hot-toast";
 
 const ChatBOX = () => {
   const containerRef = useRef(null);
-  const { selectedChat, theme } = useAppContext();
+  const { selectedChat, theme, user, axios, token, setUser } = useAppContext();
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [mode, setMode] = useState("");
+  const [mode, setMode] = useState("text");
   const [isPublished, setIsPublished] = useState(false);
 
   const onSubmit = async (e) => {
     e.preventDefault();
+
+    if (!user) return toast('Login to send message');
+
+    try {
+      setLoading(true);
+      const promptCopy = prompt;
+      setMessages(prev => [
+        ...prev,
+        { role: "user", content: prompt, timestamp: Date.now(), isImages: false }
+      ]);
+      setPrompt("");
+
+      const { data } = await axios.post(
+        `/api/message/${mode}`,
+        { chatId: selectedChat._id, prompt, isPublished },
+        { headers: { Authorization: token } }
+      );
+
+      if (data.success) {
+        setMessages(prev => [...prev, data.reply]);
+
+        // Decrease user credits
+        if (mode === "image") {
+          setUser(prev => ({ ...prev, credits: prev.credits - 2 }));
+        } else {
+          setUser(prev => ({ ...prev, credits: prev.credits - 1 }));
+        }
+      } else {
+        toast.error(data.message);
+        setPrompt(promptCopy);
+      }
+    } catch (error) {
+      toast.error(error.message);
+      setPrompt(prompt);
+    } finally {
+      setLoading(false);
+    }
   };
+
   useEffect(() => {
     if (selectedChat) {
-      setMessages(selectedChat.messages);
+      setMessages(selectedChat.messages || []);
     }
   }, [selectedChat]);
 
@@ -28,7 +67,7 @@ const ChatBOX = () => {
         behavior: "smooth",
       });
     }
-  });
+  }, [messages]);
 
   return (
     <div className="flex-1 flex flex-col justify-between m-5 md:m-10 xl:mx-30 max-md:mt-14 2xl:pr-40">
@@ -46,9 +85,7 @@ const ChatBOX = () => {
             </p>
           </div>
         ) : (
-          messages.map((message, index) => (
-            <Message key={index} message={message} />
-          ))
+          messages.map((message, index) => <Message key={index} message={message} />)
         )}
 
         {/* Three dots Animations */}
@@ -62,23 +99,21 @@ const ChatBOX = () => {
       </div>
 
       {mode === "image" && (
-        <label className=" inline-flex items-center gap-2 mb-3 text-sm mx-auto">
-          <p className=" text-xs"> Published Generated Image to Community</p>
+        <label className="inline-flex items-center gap-2 mb-3 text-sm mx-auto">
+          <p className="text-xs">Published Generated Image to Community</p>
           <input
             type="checkbox"
             className="cursor-pointer"
             checked={isPublished}
             onChange={(e) => setIsPublished(e.target.checked)}
-          ></input>
+          />
         </label>
       )}
 
       {/* Prompt Input Box */}
       <form
         onSubmit={onSubmit}
-        className="bg-primary/20 dark:bg-[#583C79]/30 
-border border-primary dark:border-[#80609F]/30 rounded-full w-full max-w-2xl 
-p-3 pl-4 mx-auto flex gap-4 items-center"
+        className="bg-primary/20 dark:bg-[#583C79]/30 border border-primary dark:border-[#80609F]/30 rounded-full w-full max-w-2xl p-3 pl-4 mx-auto flex gap-4 items-center"
       >
         <select
           onChange={(e) => setMode(e.target.value)}
@@ -98,7 +133,7 @@ p-3 pl-4 mx-auto flex gap-4 items-center"
           value={prompt}
           type="text"
           placeholder="Type your prompt here..."
-          className="flex-1 w-full text-sm outline-none "
+          className="flex-1 w-full text-sm outline-none"
           required
         />
 

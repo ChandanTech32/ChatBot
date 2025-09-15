@@ -1,17 +1,29 @@
-import React from "react";
+import React, { useState } from "react";
+import { useAppContext } from "../context/appContext";
+import toast from "react-hot-toast";
 
-const App = () => {
-  const [isLogin, setIsLogin] = React.useState(true);
-  const [name, setName] = React.useState("");
-  const [email, setEmail] = React.useState("");
-  const [password, setPassword] = React.useState("");
+const Login = () => {
+  const [isLogin, setIsLogin] = useState(true); // start with login
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const { axios, setToken } = useAppContext();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isLogin) {
-      console.log("Logging in with:", { email, password });
-    } else {
-      console.log("Registering with:", { name, email, password });
+    const url = isLogin ? "/api/user/login" : "/api/user/register";
+
+    try {
+      const { data } = await axios.post(url, { name, email, password });
+      if (data.success) {
+        setToken(data.token);
+        localStorage.setItem("token", data.token);
+        toast.success(isLogin ? "Login successful" : "Account created");
+      } else {
+        toast.error(data.message);
+      }
+    } catch (error) {
+      toast.error(error.message);
     }
   };
 
@@ -39,7 +51,7 @@ const App = () => {
         </div>
       )}
 
-      <div className="w-full ">
+      <div className="w-full">
         <p>Email</p>
         <input
           onChange={(e) => setEmail(e.target.value)}
@@ -51,7 +63,7 @@ const App = () => {
         />
       </div>
 
-      <div className="w-full ">
+      <div className="w-full">
         <p>Password</p>
         <input
           onChange={(e) => setPassword(e.target.value)}
@@ -75,7 +87,7 @@ const App = () => {
         </p>
       ) : (
         <p>
-          Already have account?{" "}
+          Already have an account?{" "}
           <span
             onClick={() => setIsLogin(true)}
             className="text-indigo-500 cursor-pointer"
@@ -92,4 +104,4 @@ const App = () => {
   );
 };
 
-export default App;
+export default Login;

@@ -1,21 +1,32 @@
-import React, { useEffect, useState } from 'react'
-import { dummyPublishedImages } from '../assets/assets'
-import Loading from './Loading'
+import React, { useEffect, useState } from 'react';
+import { useAppContext } from '../context/AppContext';
+import Loading from './Loading';
 
 const Community = () => {
-  const [images, setImages] = useState([])  // ✅ should be array
-  const [loading, setLoading] = useState(true)
+  const [images, setImages] = useState([]); // ✅ should be array
+  const [loading, setLoading] = useState(true);
+  const { axios } = useAppContext();
 
   const fetchImages = async () => {
-    setImages(dummyPublishedImages)
-    setLoading(false)
-  }
+    try {
+      const { data } = await axios.get('/api/user/published-images');
+      if (data.success) {       // ✅ corrected: use proper conditional
+        setImages(data.images);
+      } else {
+        toast.error(data.message);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setLoading(false);       // ✅ move inside finally block
+    }
+  };
 
   useEffect(() => {
-    fetchImages()
-  }, [])
+    fetchImages();
+  }, []);
 
-  if (loading) return <Loading />
+  if (loading) return <Loading />;
 
   return (
     <div className="p-6 pt-12 xl:px-12 2xl:px-20 w-full mx-auto h-full overflow-y-scroll">
@@ -50,7 +61,7 @@ const Community = () => {
         </p>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default Community
+export default Community;

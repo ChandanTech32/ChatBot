@@ -1,14 +1,45 @@
 import React, { useEffect, useState } from "react";
 import Loading from "./Loading";
 import { dummyPlans } from "../assets/assets"; // ✅ make sure dummyPlans is exported correctly
+import { useAppContext } from "../context/appContext";
+import toast from "react-hot-toast"; // Add this import for toast
 
 const Credits = () => {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { token, axios } = useAppContext();
 
   const fetchPlans = async () => {
-    setPlans(dummyPlans);
+    try {
+      const { data } = await axios.get("/api/credit/plan", {
+        headers: { Authorization: token },
+      });
+      if (data.success) {
+        setPlans(data.plans);
+      } else {
+        toast.error(data.message || "Failed to fetch plans.");
+      }
+    } catch (error) {
+      toast.error(error.message);
+    }
     setLoading(false);
+  };
+
+  const purchasePlan = async (planId) => {  // fixed function name typo
+    try {
+      const { data } = await axios.post(
+        "/api/credit/purchase",  // fixed endpoint typo
+        { planId },
+        { headers: { Authorization: token } } // fixed header key typo
+      );
+      if (data.success) {  // fixed typo: "sucess" → "success"
+        window.location.href = data.url;
+      } else {
+        toast.error(data.message);
+      }
+    } catch (error) {
+      toast.error(error.message);
+    }
   };
 
   useEffect(() => {
@@ -51,7 +82,12 @@ const Credits = () => {
               </ul>
             </div>
 
-            <button className="mt-6 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-medium py-2 rounded transition-colors cursor-pointer">
+            <button
+              onClick={() =>
+                toast.promise(purchasePlan(plan._id), { loading: "processing..." })
+              }
+              className="mt-6 bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white font-medium py-2 rounded transition-colors cursor-pointer"
+            >
               Buy Now
             </button>
           </div>
